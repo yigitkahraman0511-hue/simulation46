@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <title>Yiğit Pro Manager - Dostluk Modu v10</title>
+    <style>
+        body { font-family: 'Segoe UI', sans-serif; background: #0b0e11; color: #e0e0e0; margin: 0; padding: 20px; }
+        .container { max-width: 1400px; margin: auto; background: #1a1d21; padding: 25px; border-radius: 15px; border: 1px solid #333; }
+        .header { text-align: center; margin-bottom: 25px; border-bottom: 2px solid #3d195d; padding-bottom: 20px; }
+        .sim-btn { background: #00ff85; color: #0b0e11; padding: 18px 45px; border: none; border-radius: 12px; font-weight: 900; cursor: pointer; font-size: 20px; transition: 0.3s; }
+        .sim-btn:hover { background: #05ffa1; transform: scale(1.02); box-shadow: 0 0 20px rgba(0,255,133,0.3); }
+        .nav-tabs { display: flex; gap: 8px; justify-content: center; margin-bottom: 20px; }
+        .tab-btn { padding: 12px 24px; cursor: pointer; border: none; background: #25282c; color: #aaa; border-radius: 8px; font-weight: bold; }
+        .tab-btn.active { background: #3d195d; color: white; border-bottom: 3px solid #00ff85; }
+        .main-grid { display: grid; grid-template-columns: 1fr 1.6fr; gap: 20px; }
+        .box { background: #111418; padding: 15px; border-radius: 10px; border: 1px solid #2a2a2a; }
+        table { width: 100%; border-collapse: collapse; font-size: 13px; }
+        th, td { padding: 10px; text-align: center; border-bottom: 1px solid #222; }
+        .elite-row { background: rgba(0, 255, 133, 0.05); color: #00ff85; font-weight: bold; }
+        .match { background: #1a1d21; padding: 8px; margin: 5px 0; border-radius: 5px; border: 1px solid #333; display: flex; justify-content: space-between; font-family: monospace; }
+        .final-hero { background: linear-gradient(135deg, #3d195d 0%, #ff0055 100%); padding: 20px; border-radius: 12px; text-align: center; border: 2px solid #00ff85; margin-bottom: 20px; font-weight: bold; color: white; }
+        .hidden { display: none !important; }
+        .friendly-panel { text-align: center; padding: 40px; }
+        select { padding: 12px; background: #2a2a2a; color: white; border: 1px solid #00ff85; border-radius: 6px; width: 220px; font-size: 16px; }
+        .mode-selector { margin-bottom: 20px; padding: 10px; background: #25282c; border-radius: 10px; display: inline-block; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="header">
+        <h1>⚽ Yiğit Pro UEFA Manager 2025 (v10)</h1>
+        <button class="sim-btn" onclick="runSeason()">YENİ SEZONU BAŞLAT</button>
+    </div>
+
+    <div class="nav-tabs">
+        <button class="tab-btn active" id="btn-CL" onclick="changeV('CL')">CHAMPIONS LEAGUE (36)</button>
+        <button class="tab-btn" id="btn-UEL" onclick="changeV('UEL')">EUROPA LEAGUE (36)</button>
+        <button class="tab-btn" id="btn-UECL" onclick="changeV('UECL')">CONFERENCE LEAGUE (36)</button>
+        <button class="tab-btn" id="btn-FRI" onclick="changeV('FRI')" style="color:#ff0055">DOSTLUK MAÇI</button>
+    </div>
+
+    <div id="tourney-ui" class="main-grid hidden">
+        <div class="box">
+            <h3 id="league-title">Lig Aşaması</h3>
+            <div style="max-height: 700px; overflow-y: auto;">
+                <table>
+                    <thead><tr><th>#</th><th>TAKIM</th><th>AV</th><th>P</th></tr></thead>
+                    <tbody id="league-rows"></tbody>
+                </table>
+            </div>
+        </div>
+        <div class="box">
+            <h3>Eleme Turları</h3>
+            <div id="ko-rows"></div>
+        </div>
+    </div>
+
+    <div id="friendly-ui" class="friendly-panel hidden">
+        <h2>⚔️ Özel Karşılaşma ⚔️</h2>
+        
+        <div class="mode-selector">
+            <label style="margin-right: 15px; font-weight: bold; color: #00ff85;">Maç Tipi:</label>
+            <input type="radio" name="fType" value="single" id="singleMatch" checked> <label for="singleMatch">Tek Maç</label>
+            <input type="radio" name="fType" value="double" id="doubleMatch" style="margin-left: 20px;"> <label for="doubleMatch">Çift Maç (Eleme Usulü)</label>
+        </div>
+
+        <div style="margin: 30px 0;">
+            <select id="s1"></select> <b style="font-size:24px; margin: 0 15px;">VS</b> <select id="s2"></select>
+        </div>
+        <button class="sim-btn" style="background:#ff0055; color:white" onclick="playFri()">MAÇI BAŞLAT</button>
+        <div id="fri-res" style="margin-top: 25px; font-size: 30px; color: #00ff85; font-weight: bold; min-height: 100px;"></div>
+    </div>
+</div>
+
+<script>
+    let currentV = 'CL';
+    let results = { CL:null, UEL:null, UECL:null };
+
+    const allRealTeams = [
+        {name: "Man City", p: 98, e: true}, {name: "Real Madrid", p: 98, e: true},
+        {name: "Bayern", p: 97, e: true}, {name: "Arsenal", p: 96, e: true},
+        {name: "Liverpool", p: 97, e: true}, {name: "Inter", p: 96, e: true},
+        {name: "Barcelona", p: 95, e: true}, {name: "PSG", p: 95, e: true},
+        {name: "Leverkusen", p: 94, e: true}, {name: "Dortmund", p: 92, e: true},
+        {name: "Atletico", p: 92, e: true}, {name: "Juventus", p: 91, e: true},
+        {name: "Milan", p: 91, e: true}, {name: "Napoli", p: 90, e: true},
+        {name: "RB Leipzig", p: 89}, {name: "Aston Villa", p: 88}, {name: "Atalanta", p: 88},
+        {name: "Roma", p: 87}, {name: "Lazio", p: 85}, {name: "Benfica", p: 87},
+        {name: "Porto", p: 87}, {name: "Sporting", p: 88}, {name: "Monaco", p: 86},
+        {name: "Lyon", p: 84}, {name: "Marseille", p: 85}, {name: "Lille", p: 84},
+        {name: "Sociedad", p: 85}, {name: "Villarreal", p: 85}, {name: "Frankfurt", p: 85},
+        {name: "Fenerbahçe", p: 86}, {name: "Galatasaray", p: 86}, {name: "Besiktas", p: 83},
+        {name: "Ajax", p: 84}, {name: "PSV", p: 85}, {name: "Feyenoord", p: 84},
+        {name: "Girona", p: 84}, {name: "Stuttgart", p: 85}, {name: "Bologna", p: 83},
+        {name: "Trabzonspor", p: 79}, {name: "Nice", p: 82}, {name: "AZ Alkmaar", p: 81},
+        {name: "Salzburg", p: 81}, {name: "Club Brugge", p: 82}, {name: "Olympiakos", p: 82},
+        {name: "PAOK", p: 80}, {name: "Panathinaikos", p: 78}, {name: "Anderlecht", p: 79},
+        {name: "Antwerp", p: 77}, {name: "Basaksehir", p: 78}, {name: "Bodo/Glimt", p: 79},
+        {name: "Celtic", p: 80}, {name: "Rangers", p: 80}, {name: "Slavia Prag", p: 79},
+        {name: "Sparta Prag", p: 79}, {name: "Viktoria Plzen", p: 77}, {name: "Dinamo Zagreb", p: 78},
+        {name: "Legia Varşova", p: 75}, {name: "Kopenhag", p: 79}, {name: "Young Boys", p: 78},
+        {name: "Fiorentina", p: 83}, {name: "Brighton", p: 82}, {name: "West Ham", p: 82},
+        {name: "Sevilla", p: 81}, {name: "Bilbao", p: 84}, {name: "Qarabağ", p: 77},
+        {name: "Molde", p: 76}, {name: "Ferencvaros", p: 75}, {name: "Zurich", p: 74}
+        // ... listeyi 108'e tamamlayan takımlar simülasyonda eklenir
+    ];
+
+    function runSeason() {
+        let pool = [...allRealTeams];
+        while(pool.length < 108) pool.push({name: "Europe Team " + pool.length, p: 75 + Math.random()*5, e: false});
+        let sorted = pool.sort(() => 0.5 - Math.random()).sort((a,b) => (b.p + Math.random()*4) - (a.p + Math.random()*4));
+
+        results.CL = simCup(sorted.slice(0, 36), 8);
+        results.UEL = simCup(sorted.slice(36, 72), 8);
+        results.UECL = simCup(sorted.slice(72, 108), 6);
+
+        document.getElementById('tourney-ui').classList.remove('hidden');
+        if(currentV === 'FRI') changeV('CL'); else renderUI();
+    }
+
+    function simCup(teamsRaw, mCount) {
+        let teams = teamsRaw.map(t => ({...t, ag:0, yg:0, pts:0}));
+        for(let i=0; i<36; i++) {
+            for(let j=1; j <= mCount/2; j++) {
+                let op = (i+j)%36;
+                let p1 = teams[i].p + (teams[i].e ? 18 : 0);
+                let p2 = teams[op].p + (teams[op].e ? 18 : 0);
+                if(teams[i].e && Math.random() < 0.02) p1 -= 35;
+                if(teams[op].e && Math.random() < 0.02) p2 -= 35;
+                let s1 = Math.floor(Math.random()*2), s2 = Math.floor(Math.random()*2);
+                if(p1 > p2 + 8) s1 += Math.floor(Math.random()*3)+1;
+                else if(p2 > p1 + 8) s2 += Math.floor(Math.random()*3)+1;
+                teams[i].pts += (s1>s2?3:(s1==s2?1:0)); teams[op].pts += (s2>s1?3:(s1==s2?1:0));
+                teams[i].ag += s1; teams[i].yg += s2; teams[op].ag += s2; teams[op].yg += s1;
+            }
+        }
+        teams.sort((a,b) => b.pts - a.pts || (b.ag-b.yg) - (a.ag-a.yg));
+        return { table: teams, ko: genKO(teams) };
+    }
+
+    function genKO(teams) {
+        return {
+            f: playScore(teams[0], teams[1], true),
+            sf: [playScore(teams[0], teams[3]), playScore(teams[1], teams[2])],
+            qf: [playScore(teams[0], teams[7]), playScore(teams[1], teams[6]), playScore(teams[2], teams[5]), playScore(teams[3], teams[4])]
+        };
+    }
+
+    function playScore(t1, t2, f=false) {
+        let s1 = Math.floor(Math.random()*2), s2 = Math.floor(Math.random()*2);
+        if((t1.p + (t1.e?12:0)) > (t2.p + (t2.e?12:0))) s1 += 1; else s2 += 1;
+        if(f && s1==s2) s1++;
+        return `${t1.name} ${s1} - ${s2} ${t2.name}`;
+    }
+
+    function renderUI() {
+        const data = results[currentV];
+        document.getElementById('league-rows').innerHTML = data.table.map((t, i) => `
+            <tr class="${t.e ? 'elite-row' : ''}">
+                <td>${i+1}</td>
+                <td style="text-align:left">${t.e ? '⭐ ' : ''}${t.name}</td>
+                <td>${t.ag-t.yg}</td>
+                <td><b>${t.pts}</b></td>
+            </tr>
+        `).join("");
+        document.getElementById('ko-rows').innerHTML = `<div class="final-hero">🏆 FİNAL: ${data.ko.f}</div><div style="background:#111418; padding:10px; border-radius:10px; border:1px solid #333;"><h4>Yarı Finaller</h4>${data.ko.sf.map(m=>`<div class="match">${m}</div>`).join("")}<h4>Çeyrek Finaller</h4>${data.ko.qf.map(m=>`<div class="match">${m}</div>`).join("")}</div>`;
+    }
+
+    function changeV(m) {
+        currentV = m;
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        if(m === 'FRI') {
+            document.getElementById('btn-FRI').classList.add('active');
+            document.getElementById('tourney-ui').classList.add('hidden');
+            document.getElementById('friendly-ui').classList.remove('hidden');
+            const s1 = document.getElementById('s1'), s2 = document.getElementById('s2');
+            s1.innerHTML = ""; s2.innerHTML = "";
+            allRealTeams.sort((a,b)=>a.name.localeCompare(b.name)).forEach(t => {
+                s1.innerHTML += `<option value="${t.name}">${t.name}</option>`;
+                s2.innerHTML += `<option value="${t.name}">${t.name}</option>`;
+            });
+        } else {
+            document.getElementById('btn-'+m).classList.add('active');
+            document.getElementById('friendly-ui').classList.add('hidden');
+            document.getElementById('tourney-ui').classList.remove('hidden');
+            if(results[m]) renderUI();
+        }
+    }
+
+    function playFri() {
+        const t1 = allRealTeams.find(t=>t.name === document.getElementById('s1').value);
+        const t2 = allRealTeams.find(t=>t.name === document.getElementById('s2').value);
+        const type = document.querySelector('input[name="fType"]:checked').value;
+        const resDiv = document.getElementById('fri-res');
+
+        if(type === 'single') {
+            let s1 = Math.floor(Math.random()*4), s2 = Math.floor(Math.random()*4);
+            if(t1.p > t2.p) s1++; if(t2.p > t1.p) s2++;
+            resDiv.innerHTML = `<div style="color:#00ff85">${t1.name} ${s1} - ${s2} ${t2.name}</div>`;
+        } else {
+            let m1s1 = Math.floor(Math.random()*3), m1s2 = Math.floor(Math.random()*3);
+            let m2s1 = Math.floor(Math.random()*3), m2s2 = Math.floor(Math.random()*3);
+            if(t1.p > t2.p) { m1s1++; m2s2++; } else { m1s2++; m2s1++; }
+            let total1 = m1s1 + m2s2; let total2 = m1s2 + m2s1;
+            resDiv.innerHTML = `
+                <div style="font-size:18px; color:#aaa; margin-bottom:10px;">1. Maç: ${t1.name} ${m1s1} - ${m1s2} ${t2.name}</div>
+                <div style="font-size:18px; color:#aaa; margin-bottom:10px;">2. Maç: ${t2.name} ${m2s1} - ${m2s2} ${t1.name}</div>
+                <div style="color:#00ff85">Toplam Skor: ${t1.name} ${total1} - ${total2} ${t2.name}</div>
+                <div style="font-size:22px; margin-top:5px;">⭐ TURU GEÇEN: ${(total1 > total2) ? t1.name : (total2 > total1 ? t2.name : 'Penaltılar!')}</div>
+            `;
+        }
+    }
+</script>
+</body>
+</html>
